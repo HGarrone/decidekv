@@ -306,11 +306,34 @@ engine; it is not the OpenJev library. The rows ``OpenJev library'' (its own pro
 (Qwen3-8B with the released CLM-v0.1-8B heads, as released or with heads fine-tuned on the task) come from earlier
 measurements on the same machine and weights. Every cell reports accuracy and the median time of one decision.
 
-\paragraph{Measurement uncertainty.} We estimate a Type A uncertainty, as in the GUM, on three worst cases for \dkv{}
-(Table~\ref{tab:uncertainty}): every case is run five times on the same items. Two components are combined in
-quadrature: the repeatability (standard deviation of the per-run accuracy, or of the per-run median time) and the
-finite test set (standard deviation over 2{,}000 bootstrap resamples of the items). The expanded uncertainty is
-$U = 2u_c$. Accuracy repeats exactly from run to run on Banking77 and WordNet and within 0.3 points on Typed Decisions
+\paragraph{Measurement uncertainty.} Every $\pm$ in this paper is an expanded uncertainty $U = 2u_c$ (coverage factor
+$k=2$, about 95\% coverage), estimated from repeated measurements (Type A, as in the GUM). It has two sources.
+
+\emph{Repeatability.} The same $N$ items are measured in $R=5$ runs. Let $A_r$ be the accuracy of run $r$ (the share of right
+answers) and $T_r$ its median time per decision. The repeatability is their standard deviation over the runs,
+\[
+u_{\mathrm{rep}} = \sqrt{\frac{1}{R-1}\sum_{r=1}^{R}\bigl(A_r-\bar A\bigr)^2},
+\]
+and the same for $T_r$. We do not divide it by $\sqrt{R}$, so it describes one run and is slightly larger than the
+uncertainty of the mean we report.
+
+\emph{Finite test set.} Another choice of test items would give another accuracy. We resample the $N$ items of the first run
+with replacement $B=2{,}000$ times (bootstrap) and take the standard deviation $u_{\mathrm{test}}$ of the $B$ accuracies (or of
+the $B$ median times).
+
+We treat the two as independent and combine them in quadrature: $u_c = \sqrt{u_{\mathrm{rep}}^2 + u_{\mathrm{test}}^2}$. Example, Typed
+Decisions with Qwen3-8B: $u_{\mathrm{rep}} = 0.29$ and $u_{\mathrm{test}} = 1.14$ points, $u_c = 1.17$, $U = 2.3$.
+
+\emph{Difference between two methods.} Both methods answer the same items, so part of their errors cancels. For each item we take
+the difference $d_i$ between the two answers ($1$ right, $0$ wrong) and bootstrap the mean of the $d_i$; with the repeatability of both
+methods, $u_c = \sqrt{u_{\mathrm{test},d}^2 + u_{\mathrm{rep},a}^2 + u_{\mathrm{rep},b}^2}$. A difference is called significant when it is
+larger than $U$. The exact two-sided McNemar test counts the items that only one of the two methods gets right.
+
+\emph{What was measured where.} The five runs were made on three worst cases for \dkv{} (Table~\ref{tab:uncertainty}). In the comparisons of
+prompt orders and of parallel questions each method was run once, so their $U$ contains only $u_{\mathrm{test}}$. The five questions of
+a Typed Decisions case share the same state but are resampled one by one, so the $U$ of that benchmark may be slightly too small.
+
+\emph{What we found.} Accuracy repeats exactly from run to run on Banking77 and WordNet and within 0.3 points on Typed Decisions
 (the resident prefixes split the computation at slightly different points); its uncertainty is dominated by the size
 of the test set. Times repeat within 0.1--1.5\ms. We assume that these values apply to every architecture on the same
 items. Two methods measured on the same items have correlated test-set errors, so the uncertainty of their difference
