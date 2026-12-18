@@ -24,6 +24,8 @@ import urllib.request
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 
+from .primitives import close_open_reasoning
+
 
 class LlamaServer:
     """Backend that talks to a llama-server (see the module docstring)."""
@@ -32,7 +34,7 @@ class LlamaServer:
                  wrap: tuple[str, str] | None = None, answer_prefix: str = ""):
         """`wrap`: text before and after the prompt (default: the model's chat template, asked to the server);
         `answer_prefix`: text added at the start of the answer, e.g. an empty reasoning block for models that always
-        reason."""
+        reason. Without it, a reasoning block that the server's template leaves open is closed automatically."""
         self.host = url.rstrip("/")
         self.timeout = timeout
         self.process = process
@@ -40,7 +42,12 @@ class LlamaServer:
         self.slots = int(props.get("total_slots", 1))
         self.model_path = props.get("model_path", "")
         self.n_ctx = int(self._get("/slots")[0].get("n_ctx", 0))
-        before, after = wrap if wrap is not None else self._server_wrap(props)
+        if wrap is not None:
+            before, after = wrap
+        else:
+            before, after = self._server_wrap(props)
+            if not answer_prefix:
+                after = close_open_reasoning(after)
         self._wrap = (before, after + answer_prefix)
         self.parallel = True
         self.parallel_budget = 2048     # characters that the extra slots may recompute (see label_logprobs_tree)
@@ -181,9 +188,13 @@ class LlamaServer:
     def _server_wrap(self, props: dict) -> tuple[str, str]:
         """Return (before, after) text wrapped around the user message via the server."""
         marker = "\x00DECIDEKV\x00"
-        try:
-            j = self._post("/apply-template", {"messages": [{"role": "user", "content": marker}],
-                                                "chat_template_kwargs": {"enable_thinking": False}})
+        # Thinking off first; without the flag if the template rejects it (Qwen4's raises "Conflicting thinking
+        # settings" when the server sets reasoning_effort); a block left open is closed in __init__.
+        for kwargs in ({"chat_template_kwargs": {"enable_thinking": False}}, {}):
+            try:
+                j = self._post("/apply-template", {"messages": [{"role": "user", "content": marker}], **kwargs})
+            except Exception:
+                continue
             prompt = j.get("prompt") if isinstance(j, dict) else None
             if isinstance(prompt, str):
                 parts = prompt.split(marker)
@@ -193,8 +204,6 @@ class LlamaServer:
                     if isinstance(bos, str) and bos and before.startswith(bos):
                         before = before[len(bos):]
                     return before, after
-        except Exception:
-            pass
         try:
             return self._chat_wrap(props.get("chat_template") or "", props.get("bos_token") or "")
         except Exception:

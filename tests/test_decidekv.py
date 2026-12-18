@@ -858,6 +858,16 @@ def test_server_wrap_and_answer_prefix():
     srv = Srv("http://fake", answer_prefix="<think></think>")
     assert srv._wrap == ("U:", "|A:<think></think>") and srv.parallel
     assert Srv("http://fake", wrap=("[", "]"))._wrap == ("[", "]")
+
+    class Rejects(Srv):         # Qwen4-like: rejects enable_thinking, leaves the reasoning block open
+        def _post(self, path, body):
+            if "chat_template_kwargs" in body:
+                raise RuntimeError("llama-server error 500: Conflicting thinking settings")
+            return {"prompt": "<bos>U:" + body["messages"][0]["content"] + "|A:<think>"}
+
+    assert Rejects("http://fake")._wrap == ("U:", "|A:<think>\n\n</think>\n\n")
+    assert Rejects("http://fake", answer_prefix="X")._wrap == ("U:", "|A:<think>X")
+    assert Rejects("http://fake", wrap=("[", "<think>"))._wrap == ("[", "<think>")
     with pytest.raises(ValueError, match="ollama"):
         KV("fake", backend="ollama", wrap=("[", "]"))
 

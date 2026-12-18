@@ -81,6 +81,12 @@ class Response:
         return asdict(self)
 
 
+def close_open_reasoning(after: str) -> str:
+    """Close a reasoning block that the chat template leaves open (Qwen4 ends the prompt with "<think>" when
+    thinking cannot be switched off), so that the answer starts right away instead of with reasoning text."""
+    return after + "\n\n</think>\n\n" if after.rstrip().endswith("<think>") else after
+
+
 def softmax(logps: dict[str, float]) -> dict[str, float]:
     if not logps:
         return {}

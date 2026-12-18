@@ -4,7 +4,7 @@
 
 **Fast decisions over many options with a local LLM.**
 
-**Status: complete (version 1.4.0).** The library and its paper are finished; fixes only from here on. Decisions that
+**Status: complete (version 1.4.1).** The library and its paper are finished; fixes only from here on. Decisions that
 use a forecast of the state will be a separate project.
 
 `decidekv` picks one option out of a list for a given state (a message, a definition, the state of a game) with
@@ -327,7 +327,9 @@ Since 1.4.0, on llama-server:
   ms state first, 372 → 323 ms `lists`; with a long state the questions stay on one slot and the time does not change.
   Sending every question in parallel regardless made long states twice as slow. `kv.client.parallel = False` sends
   them one at a time.
-- **The chat wrapper comes from the server** (`/apply-template`), so templates with their own tags work;
+- **The chat wrapper comes from the server** (`/apply-template`), so templates with their own tags work (since
+  1.4.1 also templates that reject `enable_thinking`, such as Qwen4's when the server sets `reasoning_effort`; a
+  reasoning block left open, `<think>`, is closed automatically unless `answer_prefix` is given);
   `KV(..., wrap=(before, after))` sets it by hand on any engine, and `answer_prefix` adds text at the start of the
   answer (for example an empty reasoning block for models that always reason).
 

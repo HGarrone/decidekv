@@ -22,6 +22,7 @@ import os
 import sys
 
 from .ollama import HYBRID_ARCHS
+from .primitives import close_open_reasoning
 
 KV_TYPES = {"f16": 1, "q8_0": 8}          # ggml type ids
 
@@ -162,7 +163,12 @@ class LlamaCpp:
         self._tries: dict[tuple, _Trie] = {}
         self._stops = None
         self._needs_bos = None
-        before, after = wrap if wrap is not None else self._chat_wrap()
+        if wrap is not None:
+            before, after = wrap
+        else:
+            before, after = self._chat_wrap()
+            if not answer_prefix:
+                after = close_open_reasoning(after)
         self._wrap = (before, after + answer_prefix)
 
     def close(self):

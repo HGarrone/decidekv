@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.1 (2026-12-18)
+
+Fix found using DecideKV with Qwen4 35B-A3B on llama-server b13070.
+
+- **Chat wrapper from templates that reject `enable_thinking`.** Qwen4's template raises "Conflicting thinking
+  settings" when the request disables thinking and the server sets `reasoning_effort`, so `/apply-template` answered
+  HTTP 500 and `KV(..., backend="llamaserver", host=...)` stopped with "chat template could not be rendered".
+  The wrapper is now asked again without the flag.
+- **A reasoning block left open is closed.** When the wrapper ends with `<think>` (thinking cannot be switched off),
+  DecideKV adds an empty block, so the answer starts with the option or label instead of reasoning text. Applies to
+  the wrapper taken from the template (llama-server and in-process engines), not to `wrap=` set by hand nor when
+  `answer_prefix` is given. Checked on Qwen4: the same answers and probabilities as with the wrapper set by hand.
+
 ## 1.4.0 (2026-11-25)
 
 Changes suggested by use in an application on llama-server (Gemma 4 12B).
